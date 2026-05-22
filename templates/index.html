@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clasificador de Frutas y Verduras</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface2: #1c2330;
+      --border: #2d3748;
+      --green: #39d353; --gold: #e6b84a; --red: #f85149; --blue: #58a6ff;
+      --fresh-color: #39d353; --damaged-color: #f85149;
+      --fruit-color: #e6b84a; --veggie-color: #39d353;
+      --text: #e6edf3; --dim: #8b949e;
+      --r: 16px; --shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+
+    /* ── Orbs ── */
+    .orbs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+    .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.12;animation:float 12s ease-in-out infinite}
+    .o1{width:500px;height:500px;background:#39d353;top:-100px;left:-100px}
+    .o2{width:400px;height:400px;background:#e6b84a;bottom:-80px;right:-80px;animation-delay:-4s}
+    .o3{width:300px;height:300px;background:#58a6ff;top:40%;left:40%;animation-delay:-8s}
+    @keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(30px,-30px) scale(1.05)}66%{transform:translate(-20px,20px) scale(.95)}}
+
+    /* ── Layout ── */
+    .wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:24px 20px 60px}
+    header{text-align:center;padding:48px 0 40px}
+    .logo{font-size:56px;animation:bounce 3s ease-in-out infinite}
+    @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+    h1{font-family:'Playfair Display',serif;font-size:clamp(2.4rem,5vw,3.6rem);font-weight:900;letter-spacing:-1px;margin-top:12px;background:linear-gradient(135deg,var(--green),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .subtitle{color:var(--dim);font-size:1rem;margin-top:8px;font-weight:300}
+
+    /* ── Banner demo ── */
+    .demo-banner{background:linear-gradient(90deg,rgba(88,166,255,.15),rgba(88,166,255,.05));border:1px solid rgba(88,166,255,.35);border-radius:var(--r);padding:12px 20px;text-align:center;color:var(--blue);font-size:.88rem;margin-bottom:32px}
+
+    /* ── Grid ── */
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+    @media(max-width:768px){.grid{grid-template-columns:1fr}}
+
+    /* ── Card ── */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+    .card-head{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+    .card-head h2{font-size:1rem;font-weight:600}
+    .card-body{padding:24px}
+
+    /* ── Tabs ── */
+    .tabs{display:flex;gap:4px;background:var(--surface2);border-radius:10px;padding:4px;margin-bottom:24px}
+    .tab{flex:1;padding:10px;border:none;background:none;border-radius:8px;cursor:pointer;color:var(--dim);font-family:'DM Sans',sans-serif;font-size:.88rem;font-weight:500;transition:all .2s}
+    .tab.active{background:var(--bg);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+    /* ── Upload ── */
+    .upload-zone{border:2px dashed var(--border);border-radius:12px;padding:40px 20px;text-align:center;cursor:pointer;transition:all .3s;position:relative}
+    .upload-zone:hover,.upload-zone.drag-over{border-color:var(--green);background:rgba(57,211,83,.04)}
+    .upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+    .upload-icon{font-size:40px;margin-bottom:12px}
+    .upload-text{color:var(--dim);font-size:.9rem}
+    .upload-text b{color:var(--green)}
+
+    /* ── Preview ── */
+    .preview{display:none;position:relative;border-radius:12px;overflow:hidden;background:var(--surface2);aspect-ratio:4/3}
+    .preview.on{display:block}
+    .preview img{width:100%;height:100%;object-fit:cover}
+    .preview-over{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+    .preview:hover .preview-over{opacity:1}
+    .chg-btn{background:rgba(255,255,255,.9);color:#000;border:none;border-radius:8px;padding:8px 16px;font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer}
+
+    /* ── Cámara ── */
+    .cam-wrap{display:none;position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+    .cam-wrap.on{display:block}
+    #cam-video{width:100%;height:100%;object-fit:cover}
+    .cam-ctrl{position:absolute;bottom:0;left:0;right:0;padding:16px;background:linear-gradient(to top,rgba(0,0,0,.8),transparent);display:flex;justify-content:center}
+    .cap-btn{width:64px;height:64px;border-radius:50%;border:4px solid white;background:white;cursor:pointer;transition:transform .15s;position:relative}
+    .cap-btn::after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--green);transition:background .15s}
+    .cap-btn:hover{transform:scale(1.05)}
+    .cam-err{display:none;padding:40px 20px;text-align:center;color:var(--red)}
+    #cap-canvas{display:none}
+
+    /* ── Botón analizar ── */
+    .analyze-btn{width:100%;margin-top:16px;padding:14px;border:none;border-radius:10px;background:linear-gradient(135deg,var(--green),#2ab33d);color:#fff;font-family:'DM Sans',sans-serif;font-size:1rem;font-weight:600;cursor:pointer;transition:all .25s;display:flex;align-items:center;justify-content:center;gap:8px}
+    .analyze-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(57,211,83,.35)}
+    .analyze-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+    .spinner{width:20px;height:20px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .8s linear infinite;display:none}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ── Vacío ── */
+    .empty{padding:60px 20px;text-align:center;color:var(--dim)}
+    .empty-icon{font-size:48px;margin-bottom:12px}
+
+    /* ── Resultado principal ── */
+    .result-main{border-radius:14px;padding:28px;text-align:center;margin-bottom:20px;position:relative;overflow:hidden}
+    .result-main::before{content:'';position:absolute;inset:0;opacity:.08;background:radial-gradient(circle at center,currentColor,transparent 70%)}
+    .result-main.fruta{border:2px solid var(--fruit-color);color:var(--fruit-color)}
+    .result-main.verdura{border:2px solid var(--veggie-color);color:var(--veggie-color)}
+
+    .res-emoji{font-size:60px;line-height:1;margin-bottom:10px;display:block}
+    .cat-badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:.75rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+    .fruta .cat-badge{background:rgba(230,184,74,.2)}
+    .verdura .cat-badge{background:rgba(57,211,83,.2)}
+    .res-name{font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;color:var(--text);display:block;margin:6px 0}
+
+    /* ── Estado (pill grande) ── */
+    .state-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:30px;font-size:.95rem;font-weight:600;margin-top:10px}
+    .state-pill.fresh  {background:rgba(57,211,83,.15); border:1.5px solid rgba(57,211,83,.5);  color:var(--green)}
+    .state-pill.ripe   {background:rgba(230,184,74,.15);border:1.5px solid rgba(230,184,74,.5); color:var(--gold)}
+    .state-pill.green-f{background:rgba(57,211,83,.15); border:1.5px solid rgba(57,211,83,.5);  color:var(--green)}
+    .state-pill.damaged{background:rgba(248,81,73,.15); border:1.5px solid rgba(248,81,73,.5);  color:var(--red)}
+    .state-dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+    .dot-green  {background:var(--green)}
+    .dot-gold   {background:var(--gold)}
+    .dot-red    {background:var(--red)}
+
+    /* ── Confianza ── */
+    .conf-wrap{margin-top:16px}
+    .conf-lbl{display:flex;justify-content:space-between;font-size:.8rem;color:var(--dim);margin-bottom:6px}
+    .conf-bar{height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+    .conf-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--gold));transition:width .8s cubic-bezier(.4,0,.2,1)}
+
+    /* ── Top 5 ── */
+    .top5-title{font-size:.8rem;text-transform:uppercase;letter-spacing:1px;color:var(--dim);font-weight:600;margin-bottom:12px}
+    .top5-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+    .top5-item:last-child{border-bottom:none}
+    .t5-rank{width:22px;height:22px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:var(--dim);flex-shrink:0}
+    .t5-rank.first{background:var(--gold);color:#000}
+    .t5-info{flex:1}
+    .t5-name{font-size:.85rem;font-weight:500}
+    .t5-cat{font-size:.72rem;color:var(--dim)}
+    .t5-bar-w{width:80px}
+    .t5-bar{height:4px;border-radius:2px;background:var(--border);overflow:hidden}
+    .t5-fill{height:100%;border-radius:2px;background:var(--green);transition:width .6s ease}
+    .t5-pct{font-size:.75rem;color:var(--dim);text-align:right;margin-top:3px}
+
+    /* ── Demo tag ── */
+    .demo-tag{display:inline-flex;align-items:center;gap:5px;background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);color:var(--blue);padding:4px 10px;border-radius:6px;font-size:.75rem;font-weight:500;margin-top:10px}
+
+    /* ── Panel ── */
+    #res-panel{display:none}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .fade-in{animation:fadeIn .4s ease forwards}
+
+    footer{text-align:center;margin-top:48px;color:var(--dim);font-size:.8rem}
+    footer a{color:var(--green);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="orbs"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">🍎</div>
+    <h1>Clasificación inteligente de frutas y verduras</h1>
+    <p class="subtitle"></p>
+  </header>
+
+  {% if demo_mode %}
+  <div class="demo-banner">
+    ⚠️ <b>Modo Demo activo</b> — Predicciones aleatorias.
+    Ejecuta <code>python src/train.py</code> para entrenar el modelo.
+  </div>
+  {% endif %}
+
+  <div class="grid">
+
+    <!-- ── Panel entrada ── -->
+    <div class="card">
+      <div class="card-head"><span>📷</span><h2>Entrada de imagen</h2></div>
+      <div class="card-body">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('upload')">📁 Subir imagen</button>
+          <button class="tab"        onclick="switchTab('camera')">📸 Usar cámara</button>
+        </div>
+
+        <!-- Upload -->
+        <div id="tab-upload">
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="file-input" accept="image/*">
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-text"><b>Haz clic</b> o arrastra una imagen<br><small>PNG, JPG, WEBP · máx 16 MB</small></div>
+          </div>
+          <div class="preview" id="prev-up">
+            <img id="prev-up-img" alt="Preview">
+            <div class="preview-over"><button class="chg-btn" onclick="resetUpload()">Cambiar imagen</button></div>
+          </div>
+        </div>
+
+        <!-- Cámara -->
+        <div id="tab-camera" style="display:none">
+          <div class="cam-wrap on" id="cam-wrap">
+            <video id="cam-video" autoplay playsinline muted></video>
+            <div class="cam-ctrl"><button class="cap-btn" onclick="capturePhoto()" title="Capturar"></button></div>
+          </div>
+          <div class="cam-err" id="cam-err"><div style="font-size:40px">📵</div><p>Sin acceso a la cámara.<br>Permite el acceso en tu navegador.</p></div>
+          <div class="preview" id="prev-cam">
+            <img id="prev-cam-img" alt="Captura">
+            <div class="preview-over"><button class="chg-btn" onclick="retakePhoto()">Retomar foto</button></div>
+          </div>
+        </div>
+
+        <canvas id="cap-canvas"></canvas>
+        <button class="analyze-btn" id="analyze-btn" onclick="analyze()" disabled>
+          <div class="spinner" id="spinner"></div>
+          <span id="btn-text">🔍 Analizar imagen</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Panel resultados ── -->
+    <div class="card">
+      <div class="card-head"><span>📊</span><h2>Resultados del análisis</h2></div>
+      <div class="card-body">
+
+        <div class="empty" id="res-empty">
+          <div class="empty-icon">🔬</div>
+          <p>Sube o captura una imagen<br>para ver los resultados aquí</p>
+        </div>
+
+        <div id="res-panel">
+          <!-- Resultado main -->
+          <div class="result-main fade-in" id="res-main">
+            <span class="res-emoji" id="res-emoji"></span>
+            <div class="cat-badge"  id="res-badge"></div>
+            <span class="res-name"  id="res-name"></span>
+            <!-- Pill de estado -->
+            <div id="res-state-wrap"></div>
+            <!-- Confianza -->
+            <div class="conf-wrap">
+              <div class="conf-lbl"><span>Confianza</span><span id="conf-pct">0%</span></div>
+              <div class="conf-bar"><div class="conf-fill" id="conf-fill" style="width:0%"></div></div>
+            </div>
+            <div id="demo-tag-wrap"></div>
+          </div>
+
+          <!-- Top 5 -->
+          <div class="top5-title">Otras posibilidades</div>
+          <div id="top5-list"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer><p><a href="/status"></a></p></footer>
+</div>
+
+<script>
+// ── Estado ────────────────────────────────────────────────────
+let currentTab = 'upload', uploadedFile = null, capturedB64 = null, camStream = null;
+
+// ── Tabs ──────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) =>
+    t.classList.toggle('active', (i===0&&tab==='upload')||(i===1&&tab==='camera')));
+  document.getElementById('tab-upload').style.display = tab==='upload' ? '' : 'none';
+  document.getElementById('tab-camera').style.display = tab==='camera' ? '' : 'none';
+  if (tab==='camera') startCamera(); else stopCamera();
+  uploadedFile = null; capturedB64 = null; updateBtn();
+}
+
+// ── Upload ────────────────────────────────────────────────────
+const fileInput = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+fileInput.addEventListener('change', e => { if(e.target.files[0]) loadFile(e.target.files[0]); });
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+function loadFile(file) {
+  uploadedFile = file;
+  const r = new FileReader();
+  r.onload = ev => {
+    document.getElementById('prev-up-img').src = ev.target.result;
+    uploadZone.style.display = 'none';
+    document.getElementById('prev-up').classList.add('on');
+    updateBtn();
+  };
+  r.readAsDataURL(file);
+}
+
+function resetUpload() {
+  uploadedFile = null; fileInput.value = '';
+  document.getElementById('prev-up-img').src = '';
+  document.getElementById('prev-up').classList.remove('on');
+  uploadZone.style.display = ''; updateBtn();
+}
+
+// ── Cámara ────────────────────────────────────────────────────
+async function startCamera() {
+  document.getElementById('cam-wrap').style.display = 'block';
+  document.getElementById('prev-cam').classList.remove('on');
+  document.getElementById('cam-err').style.display = 'none';
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    document.getElementById('cam-video').srcObject = camStream;
+  } catch {
+    document.getElementById('cam-wrap').style.display = 'none';
+    document.getElementById('cam-err').style.display = 'block';
+  }
+}
+function stopCamera() {
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+}
+function capturePhoto() {
+  const v = document.getElementById('cam-video');
+  const c = document.getElementById('cap-canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);
+  capturedB64 = c.toDataURL('image/jpeg', 0.92);
+  document.getElementById('prev-cam-img').src = capturedB64;
+  document.getElementById('cam-wrap').style.display = 'none';
+  document.getElementById('prev-cam').classList.add('on');
+  updateBtn();
+}
+function retakePhoto() {
+  capturedB64 = null;
+  document.getElementById('prev-cam').classList.remove('on');
+  document.getElementById('cam-wrap').style.display = 'block';
+  updateBtn();
+}
+
+// ── Analizar ──────────────────────────────────────────────────
+function updateBtn() {
+  const ok = (currentTab==='upload' && uploadedFile) || (currentTab==='camera' && capturedB64);
+  document.getElementById('analyze-btn').disabled = !ok;
+}
+
+async function analyze() {
+  setLoading(true);
+  try {
+    let result;
+    if (currentTab==='upload' && uploadedFile) {
+      const fd = new FormData(); fd.append('image', uploadedFile);
+      result = await fetch('/predict/upload',{method:'POST',body:fd}).then(r=>r.json());
+    } else {
+      result = await fetch('/predict/base64',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({image: capturedB64})
+      }).then(r=>r.json());
+    }
+    if(result.error) throw new Error(result.error);
+    renderResult(result);
+  } catch(e) {
+    alert('❌ Error: '+e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(on) {
+  document.getElementById('spinner').style.display = on ? 'block' : 'none';
+  document.getElementById('btn-text').textContent = on ? 'Analizando...' : '🔍 Analizar imagen';
+  document.getElementById('analyze-btn').disabled = on;
+}
+
+// ── Render resultado ──────────────────────────────────────────
+function renderResult(r) {
+  document.getElementById('res-empty').style.display = 'none';
+  const panel = document.getElementById('res-panel');
+  panel.style.display = 'block';
+
+  const main = document.getElementById('res-main');
+  main.className = 'result-main fade-in ' + r.category;
+
+  if (r.category === 'fruta') {
+    const f = r.fruit;
+    document.getElementById('res-emoji').textContent = f.emoji;
+    document.getElementById('res-name').textContent  = f.name;
+    document.getElementById('res-badge').textContent = '🍎 Fruta';
+    document.getElementById('res-state-wrap').innerHTML = buildStatePill(f.state, f.state_raw, 'fruit');
+  } else {
+    const v = r.vegetable;
+    document.getElementById('res-emoji').textContent = v.emoji;
+    document.getElementById('res-name').textContent  = v.name;
+    document.getElementById('res-badge').textContent = '🥕 Verdura';
+    document.getElementById('res-state-wrap').innerHTML = buildStatePill(v.state, v.state_raw, 'veggie');
+  }
+
+  // Confianza
+  const pct = Math.round(r.confidence * 100);
+  document.getElementById('conf-pct').textContent = pct + '%';
+  setTimeout(() => { document.getElementById('conf-fill').style.width = pct + '%'; }, 100);
+
+  // Demo tag
+  document.getElementById('demo-tag-wrap').innerHTML = r.is_demo
+    ? '<div class="demo-tag">🔵 Demo — entrena el modelo para predicciones reales</div>' : '';
+
+  // Top 5
+  document.getElementById('top5-list').innerHTML = r.top5.slice(1).map((item, i) => {
+    const p = Math.round(item.confidence * 100);
+    return `<div class="top5-item">
+      <div class="t5-rank">${i+2}</div>
+      <div class="t5-info">
+        <div class="t5-name">${item.label}</div>
+        <div class="t5-cat">${item.category}</div>
+      </div>
+      <div class="t5-bar-w">
+        <div class="t5-bar"><div class="t5-fill" style="width:${p}%"></div></div>
+        <div class="t5-pct">${p}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildStatePill(stateLabel, stateRaw, kind) {
+  // Determinar clase visual del pill
+  let pillClass, dotClass, icon;
+  if (kind === 'fruit') {
+    if (stateRaw === 'green')   { pillClass='green-f'; dotClass='dot-green'; icon='🌱'; }
+    else if (stateRaw === 'ripe')    { pillClass='ripe';    dotClass='dot-gold';  icon='✅'; }
+    else                              { pillClass='damaged'; dotClass='dot-red';   icon='⚠️'; }
+  } else {
+    // verdura
+    if (stateRaw === 'fresh')   { pillClass='fresh';   dotClass='dot-green'; icon='✅'; }
+    else                         { pillClass='damaged'; dotClass='dot-red';   icon='⚠️'; }
+  }
+  return `<div class="state-pill ${pillClass}">
+    <span class="state-dot ${dotClass}"></span>
+    <span>${icon} ${stateLabel}</span>
+  </div>`;
+}
+</script>
+</body>
+</html>
